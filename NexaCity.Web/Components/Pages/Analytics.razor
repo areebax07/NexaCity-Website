@@ -1,0 +1,230 @@
+﻿@page "/admin/analytics"
+@using NexaCity.Shared
+@using NexaCity.Web.Services
+@inject ApiService Api
+@inject NavigationManager Nav
+
+<PageTitle>NexaCity - Systems Analytics Hub</PageTitle>
+
+<div class="container-fluid p-0">
+
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <div>
+            <h3 class="fw-bold text-dark m-0" style="color: #0f172a !important;">Municipal Analytics Console</h3>
+            <p class="text-muted small m-0 mt-1">Real-time analytical data aggregation across city sectors and infrastructure networks.</p>
+        </div>
+        <button class="btn btn-sm btn-white border px-3 rounded-2 fw-semibold shadow-sm text-dark bg-white" @onclick="RefreshMetrics">
+            <i class="bi bi-arrow-clockwise me-1 text-primary"></i> Recalculate Telemetry
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="d-flex flex-column align-items-center justify-content-center py-5">
+            <div class="spinner-border text-primary mb-3" role="status"></div>
+            <span class="text-muted small fw-medium">Parsing system metric clusters...</span>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4 mb-4">
+
+            <div class="col-md-6 col-xl-4">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h6 class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Resolution Rate</h6>
+                            <h2 class="fw-bold text-dark m-0">@resolutionPercentage%</h2>
+                        </div>
+                        <div class="bg-success bg-opacity-10 text-success p-2.5 rounded-3"><i class="bi bi-graph-up-arrow fs-4"></i></div>
+                    </div>
+                    <div class="progress rounded-pill shadow-inner" style="height: 10px; background-color: #f1f5f9;">
+                        <div class="progress-bar bg-success bg-gradient rounded-pill" role="progressbar" style="width: @resolutionPercentage%"></div>
+                    </div>
+                    <span class="text-muted small mt-2 d-block" style="font-size: 0.75rem;">Ratio of successfully resolved infrastructure requests to global registered tickets.</span>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-xl-4">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h6 class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Workforce Allocation</h6>
+                            <h2 class="fw-bold text-dark m-0">@assignmentPercentage%</h2>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 text-primary p-2.5 rounded-3"><i class="bi bi-people-fill fs-4"></i></div>
+                    </div>
+                    <div class="progress rounded-pill shadow-inner" style="height: 10px; background-color: #f1f5f9;">
+                        <div class="progress-bar bg-primary bg-gradient rounded-pill" role="progressbar" style="width: @assignmentPercentage%"></div>
+                    </div>
+                    <span class="text-muted small mt-2 d-block" style="font-size: 0.75rem;">Percentage of active tickets assigned to field engineering teams.</span>
+                </div>
+            </div>
+
+            <div class="col-md-12 col-xl-4">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100 position-relative overflow-hidden border-start border-danger border-4">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <h6 class="text-danger small text-uppercase fw-bold mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Active Critical Emergencies</h6>
+                            <h2 class="display-6 fw-bold m-0 @(criticalCount > 0 ? "text-danger animate-pulse" : "text-dark")">@criticalCount</h2>
+                            <span class="text-muted small d-block mt-1" style="font-size: 0.75rem;">Requires immediate tactical workforce dispatch routing.</span>
+                        </div>
+                        <div class="bg-danger bg-opacity-10 text-danger p-3 rounded-circle"><i class="bi bi-shield-fire fs-3"></i></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="row g-4">
+
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+                    <div class="card-header bg-white border-bottom py-3">
+                        <span class="fw-bold text-dark"><i class="bi bi-pie-chart-fill text-info me-2"></i>Department Scope Distribution Metric</span>
+                    </div>
+                    <div class="card-body p-4 d-flex flex-column gap-4">
+                        @foreach (var cat in categoryCounts)
+                        {
+                            var pct = totalTickets > 0 ? (cat.Value * 100) / totalTickets : 0;
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-1.5 small fw-semibold text-secondary">
+                                    <span class="text-dark">@cat.Key Department</span>
+                                    <span>@cat.Value Cases (@pct%)</span>
+                                </div>
+                                <div class="progress rounded-3" style="height: 8px; background-color: #f1f5f9;">
+                                    <div class="progress-bar @GetCategoryColorClass(cat.Key) rounded-3" role="progressbar" style="width: @pct%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
+                    <div class="card-header bg-white border-bottom py-3">
+                        <span class="fw-bold text-dark"><i class="bi bi-bar-chart-steps text-primary me-2"></i>Priority Load Balancing Weight</span>
+                    </div>
+                    <div class="card-body p-4 d-flex flex-column gap-4">
+                        @foreach (var prio in priorityCounts)
+                        {
+                            var pct = totalTickets > 0 ? (prio.Value * 100) / totalTickets : 0;
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-1.5 small fw-semibold text-secondary">
+                                    <span class="text-dark">@prio.Key Severity Level</span>
+                                    <span>@prio.Value Registered (@pct%)</span>
+                                </div>
+                                <div class="progress rounded-3" style="height: 8px; background-color: #f1f5f9;">
+                                    <div class="progress-bar @GetPriorityColorClass(prio.Key) rounded-3" role="progressbar" style="width: @pct%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    }
+</div>
+
+<style>
+    .animate-pulse {
+        animation: pulseKey 2s infinite alternate;
+    }
+
+    @@keyframes pulseKey {
+        0% {
+            transform: scale(1);
+        }
+
+        100% {
+            transform: scale(1.03);
+        }
+    }
+</style>
+
+@code {
+    private bool isLoading = true;
+    private int totalTickets = 0;
+    private int resolutionPercentage = 0;
+    private int assignmentPercentage = 0;
+    private int criticalCount = 0;
+
+    private Dictionary<string, int> categoryCounts = new()
+    {
+        { "Traffic", 0 }, { "Waste", 0 }, { "Utility", 0 }, { "General", 0 }
+    };
+
+    private Dictionary<string, int> priorityCounts = new()
+    {
+        { "Critical", 0 }, { "High", 0 }, { "Medium", 0 }, { "Low", 0 }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Api.CurrentUser == null || Api.CurrentUser.Role != "Admin")
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        await CalculateDataMetrics();
+    }
+
+    private async Task RefreshMetrics()
+    {
+        isLoading = true;
+        await CalculateDataMetrics();
+    }
+
+    private async Task CalculateDataMetrics()
+    {
+        try
+        {
+            var tickets = await Api.GetAllComplaintsAsync() ?? new();
+            totalTickets = tickets.Count;
+
+            if (totalTickets > 0)
+            {
+                var resolved = tickets.Count(t => t.Status == "Resolved");
+                var assigned = tickets.Count(t => t.AssignedWorkerID != null);
+
+                resolutionPercentage = (resolved * 100) / totalTickets;
+                assignmentPercentage = (assigned * 100) / totalTickets;
+                criticalCount = tickets.Count(t => t.Priority == "Critical" && t.Status != "Resolved");
+
+                categoryCounts["Traffic"] = tickets.Count(t => t.Category == "Traffic");
+                categoryCounts["Waste"] = tickets.Count(t => t.Category == "Waste");
+                categoryCounts["Utility"] = tickets.Count(t => t.Category == "Utility");
+                categoryCounts["General"] = tickets.Count(t => t.Category == "General");
+
+                priorityCounts["Critical"] = tickets.Count(t => t.Priority == "Critical");
+                priorityCounts["High"] = tickets.Count(t => t.Priority == "High");
+                priorityCounts["Medium"] = tickets.Count(t => t.Priority == "Medium");
+                priorityCounts["Low"] = tickets.Count(t => t.Priority == "Low");
+            }
+        }
+        catch { }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetCategoryColorClass(string cat) => cat switch
+    {
+        "Traffic" => "bg-primary",
+        "Waste" => "bg-warning text-dark",
+        "Utility" => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+
+    private string GetPriorityColorClass(string prio) => prio switch
+    {
+        "Critical" => "bg-danger",
+        "High" => "bg-warning",
+        "Medium" => "bg-info",
+        _ => "bg-success"
+    };
+}

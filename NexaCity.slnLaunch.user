@@ -1,0 +1,19 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "NexaCity.API\\NexaCity.API.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "NexaCity.Web\\NexaCity.Web.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "NexaCity.WinForms\\NexaCity.WinForms.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

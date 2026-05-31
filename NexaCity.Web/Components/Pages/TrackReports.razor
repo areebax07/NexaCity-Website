@@ -1,0 +1,197 @@
+﻿@page "/citizen/track-reports"
+@using NexaCity.Shared
+@using NexaCity.Web.Services
+@inject ApiService Api
+@inject NavigationManager Nav
+
+<PageTitle>NexaCity - Track My Reports</PageTitle>
+
+<div class="tracker-portal-wrapper">
+    <div class="container py-5">
+
+        <div class="tracker-header-card shadow-sm mb-4 text-start">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill fw-bold mb-2">Citizen Filing Network</span>
+                    <h2 class="fw-bold text-dark m-0">Personal History Ledger</h2>
+                    @if (Api.CurrentUser != null)
+                    {
+                        <p class="text-muted m-0 mt-1">
+                            Reviewing active tracking indices registered under signature:
+                            <span class="fw-bold text-primary">@Api.CurrentUser.FullName</span>
+                        </p>
+                    }
+                </div>
+                <button class="btn btn-primary fw-bold px-4 py-2.5 rounded-3 shadow-sm" @onclick="NavigateToReportIssue">
+                    <i class="bi bi-plus-circle me-1"></i> File Another Variance
+                </button>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden text-start">
+            <div class="card-body p-4">
+                @if (isLoading)
+                {
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="text-muted mt-2">Isolating matching telemetry strings for user encryption...</p>
+                    </div>
+                }
+                else if (UserComplaints == null || !UserComplaints.Any())
+                {
+                    <div class="text-center py-5">
+                        <i class="bi bi-clipboard-x text-muted display-4"></i>
+                        <h5 class="fw-bold mt-3 text-dark">No Submissions Logged</h5>
+                        <p class="text-muted mx-auto" style="max-width: 400px;">
+                            You haven't recorded any infrastructure variances yet under this account identity.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light small fw-bold text-secondary">
+                                <tr>
+                                    <th class="p-3">Reference ID</th>
+                                    <th class="p-3">Department Category</th>
+                                    <th class="p-3">Location Context</th>
+                                    <th class="p-3">Operational Description</th>
+                                    <th class="p-3">Priority Matrix</th>
+                                    <th class="p-3">Current Dispatch Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var complaint in UserComplaints)
+                                {
+                                    <tr>
+                                        <td class="p-3 fw-bold text-secondary">#@complaint.ComplaintID</td>
+                                        <td class="p-3">
+                                            <span class="badge bg-light text-dark border px-2.5 py-1.5 rounded-3 fw-semibold">
+                                                @complaint.Category
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-secondary small fw-medium">@complaint.Location</td>
+                                        <td class="p-3 text-dark fw-medium" style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="@complaint.Description">
+                                            @complaint.Description
+                                        </td>
+                                        <td class="p-3">
+                                            <span class="badge @GetPriorityClass(complaint.Priority) px-2.5 py-1.5 rounded-pill small">
+                                                @complaint.Priority
+                                            </span>
+                                        </td>
+                                        <td class="p-3">
+                                            <span class="status-indicator-pill status-@(string.IsNullOrEmpty(complaint.Status) ? "pending" : complaint.Status.ToLower().Replace(" ", "-"))">
+                                                ● @(string.IsNullOrEmpty(complaint.Status) ? "Pending" : complaint.Status)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+    .tracker-portal-wrapper {
+        background-color: #f4f6f9;
+        min-height: 100vh;
+    }
+
+    .tracker-header-card {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 24px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .status-indicator-pill {
+        padding: 6px 14px;
+        border-radius: 50px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        display: inline-block;
+    }
+
+    .status-pending {
+        background-color: #fffbeb;
+        color: #b45309;
+    }
+
+    .status-in-progress {
+        background-color: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .status-resolved {
+        background-color: #f0fdf4;
+        color: #15803d;
+    }
+</style>
+
+@code {
+    private List<Complaint> UserComplaints = new();
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Enforce basic auth check matching layout framework rules
+        if (Api.CurrentUser == null)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        await LoadUserHistoryAsync();
+    }
+
+    private async Task LoadUserHistoryAsync()
+    {
+        try
+        {
+            isLoading = true;
+
+            // Fetch the universal ledger sequence from API
+            var allRecords = await Api.GetAllComplaintsAsync();
+
+            if (allRecords != null)
+            {
+                // Isolate records matching BOTH name tokens or database ID contexts for security
+                UserComplaints = allRecords
+                    .Where(c => c.CitizenID == Api.CurrentUser.UserID ||
+                               (c.CitizenName != null && c.CitizenName.Equals(Api.CurrentUser.FullName, StringComparison.OrdinalIgnoreCase)))
+                    .OrderByDescending(c => c.DateCreated)
+                    .ToList();
+            }
+        }
+        catch (Exception)
+        {
+            UserComplaints = new List<Complaint>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetPriorityClass(string priority)
+    {
+        return priority?.ToLower() switch
+        {
+            "high" or "critical" => "bg-danger text-white",
+            "low" => "bg-secondary text-white",
+            _ => "bg-warning text-dark"
+        };
+    }
+
+    private void NavigateToReportIssue()
+    {
+        // Route fix matched to file-issue signature
+        Nav.NavigateTo("/citizen/file-issue");
+    }
+}

@@ -1,0 +1,129 @@
+﻿@inherits LayoutComponentBase
+@using NexaCity.Web.Services
+@inject ApiService Api
+@inject NavigationManager Nav
+
+<div class="d-flex" style="min-height: 100vh; background-color: #f4f6f9; font-family: 'Segoe UI', system-ui, sans-serif;">
+
+    @if (Api.CurrentUser != null)
+    {
+        <div class="text-white p-3 d-flex flex-column"
+             style="width: 260px; min-width: 260px; background: linear-gradient(180deg, #111827 0%, #0f172a 100%); box-shadow: 4px 0 15px rgba(0,0,0,0.15);">
+
+            <div class="d-flex align-items-center mb-4 px-2 pt-2 gap-2">
+                <div class="bg-primary bg-gradient rounded-3 d-flex align-items-center justify-content-center shadow" style="width: 35px; height: 35px;">
+                    <i class="bi bi-building-fill text-white fs-5"></i>
+                </div>
+                <span class="fs-4 fw-black tracking-tight" style="letter-spacing: -0.5px;">Nexa<span class="text-info">City</span></span>
+            </div>
+
+            <hr class="opacity-25 my-2" style="color: #94a3b8;" />
+
+            <ul class="nav nav-pills flex-column mb-auto gap-2">
+                @if (Api.CurrentUser.Role == "Admin")
+                {
+                    <li class="nav-item">
+                        <NavLink class="nav-link text-white-50 d-flex align-items-center gap-3 py-2.5 px-3 rounded-3 dynamic-link" href="/admin/manage-complaints" ActiveClass="bg-primary text-white active shadow-sm">
+                            <i class="bi bi-briefcase-fill fs-5"></i> <span class="fw-medium">Manage Complaints</span>
+                        </NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link text-white-50 d-flex align-items-center gap-3 py-2.5 px-3 rounded-3 dynamic-link" href="/admin/analytics" ActiveClass="bg-primary text-white active shadow-sm">
+                            <i class="bi bi-pie-chart-fill fs-5"></i> <span class="fw-medium">City Analytics</span>
+                        </NavLink>
+                    </li>
+                }
+                else if (Api.CurrentUser.Role == "Worker")
+                {
+                    <li class="nav-item">
+                        <NavLink class="nav-link text-white-50 d-flex align-items-center gap-3 py-2.5 px-3 rounded-3 dynamic-link" href="/worker/dashboard" ActiveClass="bg-warning text-dark active shadow-sm">
+                            <i class="bi bi-clipboard-check-fill fs-5"></i> <span class="fw-medium">My Tasks</span>
+                        </NavLink>
+                    </li>
+                }
+                else
+                {
+                    <li class="nav-item">
+                        <NavLink class="nav-link text-white-50 d-flex align-items-center gap-3 py-2.5 px-3 rounded-3 dynamic-link" href="/citizen/track-reports" ActiveClass="bg-primary text-white active shadow-sm">
+                            <i class="bi bi-speedometer2 fs-5"></i> <span class="fw-medium">Track My Reports</span>
+                        </NavLink>
+                    </li>
+                    <li class="nav-item">
+                        <NavLink class="nav-link text-white-50 d-flex align-items-center gap-3 py-2.5 px-3 rounded-3 dynamic-link" href="/citizen/file-issue" ActiveClass="bg-primary text-white active shadow-sm">
+                            <i class="bi bi-plus-circle-fill fs-5"></i> <span class="fw-medium">Report Issue</span>
+                        </NavLink>
+                    </li>
+                }
+            </ul>
+
+            <hr class="opacity-25" style="color: #94a3b8;" />
+
+            <div class="p-3 rounded-3 d-flex flex-column gap-1 shadow-inner" style="background-color: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.05);">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="bg-info rounded-circle" style="width: 8px; height: 8px;"></div>
+                    <span class="text-truncate fw-semibold text-white-50 small">@Api.CurrentUser.FullName</span>
+                </div>
+                <span class="text-muted text-uppercase fw-bold mt-1" style="font-size: 0.65rem; letter-spacing: 0.5px;">System Sec: @Api.CurrentUser.Role</span>
+            </div>
+        </div>
+    }
+
+    <div class="d-flex flex-column flex-grow-1 min-w-0">
+
+        <nav class="navbar navbar-expand bg-white border-bottom px-4 shadow-sm sticky-top" style="height: 70px;">
+            <div class="container-fluid p-0 d-flex justify-content-between align-items-center">
+                <div class="navbar-brand fw-bold text-dark d-flex align-items-center gap-2 m-0" style="font-size: 1.1rem; color: #1e293b !important;">
+                    <i class="bi bi-shield-check text-primary fs-4"></i> Central Municipal Management Core
+                </div>
+
+                @if (Api.CurrentUser != null)
+                {
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1.5 small d-none d-sm-inline fw-semibold">Data Pipeline Connected</span>
+                        <button class="btn btn-sm btn-outline-danger px-3 rounded-pill fw-semibold shadow-sm transition-all" @onclick="LogoutSession">
+                            <i class="bi bi-power me-1"></i> Exit Grid
+                        </button>
+                    </div>
+                }
+            </div>
+        </nav>
+
+        <main class="flex-grow-1 p-4 overflow-auto">
+            @Body
+        </main>
+
+    </div>
+</div>
+
+<style>
+    .dynamic-link:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+        color: #f8fafc !important;
+    }
+
+    .transition-all {
+        transition: all 0.2s ease-in-out;
+    }
+</style>
+
+@code {
+    protected override void OnParametersSet()
+    {
+        // Automatically monitors the state changes after login.
+        // If a Worker profile is loaded, direct them straight to their assignment console view!
+        if (Api.CurrentUser != null && Api.CurrentUser.Role == "Worker")
+        {
+            var relativePath = Nav.ToBaseRelativePath(Nav.Uri);
+            if (!relativePath.StartsWith("worker/dashboard"))
+            {
+                Nav.NavigateTo("/worker/dashboard");
+            }
+        }
+    }
+
+    private void LogoutSession()
+    {
+        Api.Logout();
+        Nav.NavigateTo("/", forceLoad: true);
+    }
+}`
